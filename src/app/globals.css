@@ -93,6 +93,36 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+@keyframes radar-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes radar-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.radar-pop-in {
+  animation: radar-pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.radar-dock-in {
+  animation: radar-dock-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
