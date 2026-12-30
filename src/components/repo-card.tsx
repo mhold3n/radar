@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Loader2, Plus, Star } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ListPlus,
+  Loader2,
+  Plus,
+  Star,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,12 +23,31 @@ export function RepoCard({
   repo,
   initialStarred = false,
   initialFollowing = false,
+  listCount = 0,
+  onStarChange,
+  onManageLists,
+  compareSelectable = false,
+  compareSelected = false,
+  compareDisabled = false,
+  onToggleCompare,
 }: {
   repo: Repo;
   initialStarred?: boolean;
   initialFollowing?: boolean;
+  listCount?: number;
+  onStarChange?: (repo: Repo, starred: boolean) => void;
+  onManageLists?: (repo: Repo) => void;
+  compareSelectable?: boolean;
+  compareSelected?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: (repo: Repo) => void;
 }) {
   const root = useRef<HTMLElement>(null);
+  const [starred, setStarred] = useState(initialStarred);
+
+  useEffect(() => {
+    setStarred(initialStarred);
+  }, [initialStarred]);
 
   useEffect(() => {
     const node = root.current;
@@ -52,27 +78,70 @@ export function RepoCard({
   return (
     <article
       ref={root}
-      className="relative flex min-h-[82dvh] flex-col overflow-hidden rounded-xl border border-border bg-card"
+      className={cn(
+        "relative flex min-h-[82dvh] flex-col overflow-hidden rounded-xl border bg-card transition-colors",
+        compareSelected
+          ? "border-primary/70 ring-1 ring-primary/35"
+          : "border-border",
+      )}
     >
       <div className="px-5 pt-5">
         <div className="flex items-center justify-between gap-3">
-          <a
-            href={`https://github.com/${repo.owner}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2.5"
-          >
-            <img
-              src={repo.ownerAvatar}
-              alt={repo.owner}
-              width={32}
-              height={32}
-              className="size-8 rounded-full border border-border"
-            />
-            <span className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              {repo.owner}
-            </span>
-          </a>
+          <div className="flex min-w-0 items-center gap-3">
+            {compareSelectable && (
+              <label
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition-all select-none",
+                  compareSelected
+                    ? "border-primary bg-primary/15 text-primary"
+                    : compareDisabled
+                      ? "cursor-not-allowed border-border/60 bg-background/30 text-muted-foreground/50"
+                      : "border-border bg-background/50 text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                )}
+                title={
+                  compareDisabled && !compareSelected
+                    ? "Uncheck one of the 2 selected repos to pick another"
+                    : "Select to compare side-by-side"
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={compareSelected}
+                  disabled={compareDisabled && !compareSelected}
+                  onChange={() => onToggleCompare?.(repo)}
+                  className="sr-only"
+                />
+                <span
+                  className={cn(
+                    "flex size-3.5 items-center justify-center rounded-[4px] border transition-colors",
+                    compareSelected
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-muted-foreground/50",
+                  )}
+                >
+                  {compareSelected && <Check className="size-2.5 stroke-[3]" />}
+                </span>
+                <span>Compare</span>
+              </label>
+            )}
+            <a
+              href={`https://github.com/${repo.owner}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-w-0 items-center gap-2.5"
+            >
+              <img
+                src={repo.ownerAvatar}
+                alt={repo.owner}
+                width={32}
+                height={32}
+                className="size-8 shrink-0 rounded-full border border-border"
+              />
+              <span className="truncate text-sm text-muted-foreground transition-colors hover:text-foreground">
+                {repo.owner}
+              </span>
+            </a>
+          </div>
           <FollowButton login={repo.owner} initialFollowing={initialFollowing} />
         </div>
 
@@ -85,7 +154,31 @@ export function RepoCard({
           >
             {repo.name}
           </a>
-          <StarButton repo={repo} initialStarred={initialStarred} />
+          <div className="flex shrink-0 items-center gap-2">
+            {starred && onManageLists && (
+              <Button
+                variant="outline"
+                size="pill"
+                onClick={() => onManageLists(repo)}
+                className={cn(
+                  listCount > 0 &&
+                    "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+                )}
+                title="Add or edit GitHub Star Lists"
+              >
+                <ListPlus />
+                {listCount > 0 ? `${listCount}` : "List"}
+              </Button>
+            )}
+            <StarButton
+              repo={repo}
+              starred={starred}
+              onStarredChange={(next) => {
+                setStarred(next);
+                onStarChange?.(repo, next);
+              }}
+            />
+          </div>
         </div>
 
         {repo.description && (
@@ -195,14 +288,26 @@ function Centered({ children }: { children: ReactNode }) {
   );
 }
 
-function StarButton({ repo, initialStarred }: { repo: Repo; initialStarred: boolean }) {
-  const [starred, setStarred] = useState(initialStarred);
+function StarButton({
+  repo,
+  starred,
+  onStarredChange,
+}: {
+  repo: Repo;
+  starred: boolean;
+  onStarredChange: (next: boolean) => void;
+}) {
+  const [localStarred, setLocalStarred] = useState(starred);
   const [stars, setStars] = useState(repo.stars);
   const [pending, setPending] = useState(false);
 
+  useEffect(() => {
+    setLocalStarred(starred);
+  }, [starred]);
+
   async function toggle() {
-    const next = !starred;
-    setStarred(next);
+    const next = !localStarred;
+    setLocalStarred(next);
     setStars((value) => value + (next ? 1 : -1));
     setPending(true);
     const res = await fetch("/api/star", {
@@ -212,23 +317,25 @@ function StarButton({ repo, initialStarred }: { repo: Repo; initialStarred: bool
     });
     setPending(false);
     if (!res.ok) {
-      setStarred(!next);
+      setLocalStarred(!next);
       setStars((value) => value - (next ? 1 : -1));
+      return;
     }
+    onStarredChange(next);
   }
 
   return (
     <Button
-      variant={starred ? "secondary" : "outline"}
+      variant={localStarred ? "secondary" : "outline"}
       size="pill"
       onClick={toggle}
       disabled={pending}
-      className={cn(starred && "border-star/40 bg-star/10 text-star hover:bg-star/15")}
+      className={cn(localStarred && "border-star/40 bg-star/10 text-star hover:bg-star/15")}
     >
       {pending ? (
         <Loader2 className="animate-spin" />
       ) : (
-        <Star className={cn(starred && "fill-star")} />
+        <Star className={cn(localStarred && "fill-star")} />
       )}
       {formatCount(stars)}
     </Button>

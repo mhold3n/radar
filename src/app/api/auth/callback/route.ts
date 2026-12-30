@@ -30,9 +30,21 @@ export async function GET(req: NextRequest) {
     }),
   });
 
-  const data = (await tokenRes.json()) as { access_token?: string };
+  const data = (await tokenRes.json()) as {
+    access_token?: string;
+    error?: string;
+    error_description?: string;
+  };
   if (!data.access_token) {
-    home.searchParams.set("error", "token");
+    console.error("[radar auth] token exchange failed:", {
+      status: tokenRes.status,
+      error: data.error,
+      error_description: data.error_description,
+    });
+    home.searchParams.set("error", data.error ?? "token");
+    if (data.error_description) {
+      home.searchParams.set("error_description", data.error_description);
+    }
     return NextResponse.redirect(home);
   }
 

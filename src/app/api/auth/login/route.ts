@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookieNames } from "@/lib/session";
 
-const SCOPES = "read:user user:follow public_repo";
+const SCOPES = "user public_repo";
 
 export async function GET(req: NextRequest) {
   const clientId = process.env.GITHUB_CLIENT_ID;

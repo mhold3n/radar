@@ -1,7 +1,14 @@
-export type FeedTab = "foryou" | "trending" | "following" | "stars";
+export type FeedTab =
+  | "foryou"
+  | "trending"
+  | "following"
+  | "stars"
+  | "lists"
+  | "compare";
 
 export interface Repo {
   id: number;
+  nodeId?: string;
   fullName: string;
   name: string;
   owner: string;
@@ -30,4 +37,43 @@ export interface FeedResponse {
 export interface Profile {
   languageWeights: Record<string, number>;
   following: string[];
+}
+
+export interface UserListSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  slug: string;
+  isPrivate: boolean;
+  itemCount: number;
+  repoFullNames: string[];
+}
+
+export interface ListsResponse {
+  lists: UserListSummary[];
+  /** Map of repo fullName ("owner/name") -> array of GitHub UserList IDs */
+  membershipByRepo: Record<string, string[]>;
+}
+
+export interface UserListDetailResponse {
+  list: UserListSummary;
+  items: Repo[];
+  followedOwners: string[];
+  starredRepos: string[];
+}
+
+export interface CompareRepoDetails {
+  repo: Repo;
+  forks: number;
+  openIssues: number;
+  watchers: number;
+  license: string | null;
+  homepageUrl: string | null;
+  createdAt: string;
+  isArchived: boolean;
+  latestRelease: { tagName: string; publishedAt: string | null } | null;
+  languages: { name: string; percentage: number }[];
+  readmeHtml: string | null;
+  viewerHasStarred: boolean;
+  viewerIsFollowing: boolean;
 }

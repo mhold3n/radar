@@ -9,7 +9,7 @@ const preview = [
   { repo: "zed-industries/zed", stars: "61.0k" },
 ];
 
-export function Landing() {
+export function Landing({ error }: { error?: string | null }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-6 py-16">
       <div className="grid items-center gap-16 md:grid-cols-[1.1fr_0.9fr]">
@@ -23,6 +23,11 @@ export function Landing() {
             worth your attention — one at a time, endlessly. Star and follow without
             leaving the scroll.
           </p>
+          {error && (
+            <p className="mt-5 max-w-md rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+              GitHub sign-in error: {error}
+            </p>
+          )}
           <a
             href="/api/auth/login"
             className={cn(buttonVariants({ size: "lg" }), "mt-8")}
