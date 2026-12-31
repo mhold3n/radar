@@ -1,5 +1,6 @@
 import type {
   CompareRepoDetails,
+  Doc,
   ListsResponse,
   Repo,
   UserListDetailResponse,
@@ -758,4 +759,75 @@ export async function setRepoLists(
   const itemId = repo.nodeId || (await getRepoNodeId(token, repo.fullName));
   await updateUserListsForItem(token, itemId, listIds);
   return listIds;
+}
+
+export async function getOwnRepos(
+  token: string,
+): Promise<{ repos: string[]; canReadPrivate: boolean }> {
+  const path = "/user/repos?affiliation=owner&sort=pushed&per_page=100";
+  const res = await request(token, path);
+  if (!res.ok) throw new GithubError(res.status, `GitHub ${res.status} on ${path}`);
+  const scopes = res.headers.get("x-oauth-scopes") ?? "";
+  return {
+    repos: ((await res.json()) as { full_name: string }[]).map((r) => r.full_name),
+    canReadPrivate: scopes.split(",").some((scope) => scope.trim() === "repo"),
+  };
+}
+
+const MANIFEST_RE = /(^|\/)(package\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|go\.mod)$/;
+const SKIPPED_DIR_RE =
+  /(^|\/)(node_modules|vendor|dist|build|target|test|tests|__tests__|examples|fixtures)\//;
+const PROJECT_README_LIMIT = 12_000;
+const MANIFEST_LIMIT = 4_000;
+const CANDIDATE_README_LIMIT = 24_000;
+
+/** One file as evidence; an absent or blank file yields nothing. */
+async function readDoc(token: string, url: string, path: string, limit: number): Promise<Doc[]> {
+  const res = await request(token, url, {
+    headers: { Accept: "application/vnd.github.raw+json" },
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) throw new GithubError(res.status, `GitHub ${res.status} on ${url}`);
+  const text = await res.text();
+  if (!text.trim()) return [];
+  return [{ path, text: text.slice(0, limit), ...(text.length > limit && { truncated: true }) }];
+}
+
+async function manifestPaths(token: string, fullName: string): Promise<string[]> {
+  const url = `/repos/${fullName}/git/trees/HEAD?recursive=1`;
+  const res = await request(token, url);
+  // 409: the repository has no commits yet.
+  if (res.status === 404 || res.status === 409) return [];
+  if (!res.ok) throw new GithubError(res.status, `GitHub ${res.status} on ${url}`);
+  const { tree } = (await res.json()) as { tree: { path: string; type: string }[] };
+  return tree
+    .filter((e) => e.type === "blob" && MANIFEST_RE.test(e.path) && !SKIPPED_DIR_RE.test(e.path))
+    .map((e) => e.path)
+    .sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))
+    .slice(0, 10);
+}
+
+export async function getProjectDocs(token: string, fullName: string): Promise<Doc[]> {
+  const [readme, paths] = await Promise.all([
+    readDoc(token, `/repos/${fullName}/readme`, "README", PROJECT_README_LIMIT),
+    manifestPaths(token, fullName),
+  ]);
+  const manifests = await Promise.all(
+    paths.map((path) => {
+      const encoded = path.split("/").map(encodeURIComponent).join("/");
+      return readDoc(token, `/repos/${fullName}/contents/${encoded}`, path, MANIFEST_LIMIT);
+    }),
+  );
+  return [...readme, ...manifests.flat()];
+}
+
+export async function getCandidateDocs(token: string, fullName: string): Promise<Doc[]> {
+  const [readme, meta] = await Promise.all([
+    readDoc(token, `/repos/${fullName}/readme`, "README", CANDIDATE_README_LIMIT),
+    json<{ license: { spdx_id: string | null } | null }>(token, `/repos/${fullName}`),
+  ]);
+  const spdx = meta.license?.spdx_id;
+  return spdx && spdx !== "NOASSERTION"
+    ? [...readme, { path: "LICENSE", text: `License: ${spdx}` }]
+    : readme;
 }
