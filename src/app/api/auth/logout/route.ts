@@ -4,5 +4,6 @@ import { cookieNames } from "@/lib/session";
 export async function POST() {
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(cookieNames.token);
+  res.cookies.delete(cookieNames.ai);
   return res;
 }

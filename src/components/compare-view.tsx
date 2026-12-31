@@ -17,6 +17,7 @@ import {
   Tag,
   X,
 } from "lucide-react";
+import { FitBar, FitVerdict, useFit } from "@/components/fit-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -76,6 +77,8 @@ export function CompareView({
       setLoading(false);
     }
   }, []);
+
+  const fit = useFit(selectedRepos.length === 2 ? selectedRepos.map((r) => r.fullName) : []);
 
   useEffect(() => {
     if (!pairKey) {
@@ -235,6 +238,8 @@ export function CompareView({
         </Card>
       ) : details ? (
         <>
+          {mode !== "readme" && <FitBar fit={fit} />}
+
           {mode !== "readme" && (
             <div className="grid gap-4 lg:grid-cols-2">
               {details.map((item, idx) => {
@@ -419,6 +424,7 @@ export function CompareView({
                         </div>
                       )}
                     </div>
+                    <FitVerdict fit={fit} candidate={item.repo.fullName} />
                   </Card>
                 );
               })}

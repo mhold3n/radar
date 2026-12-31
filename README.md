@@ -62,6 +62,17 @@ pnpm dev
 
 Import the repo in Vercel, add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as Environment Variables (not prefixed with `NEXT_PUBLIC_`), and deploy. Point the OAuth app's callback URL at `https://<your-project>.vercel.app/api/auth/callback`.
 
+## Project fit
+
+The Comparisons tab can judge whether each compared repository fits one of your projects, and quotes both sides. Quotes that are not in the source are discarded.
+
+1. Set `AI_BASE_URL` to an OpenAI-compatible endpoint, for example [9router](https://github.com/decolua/9router) at `http://localhost:20128/v1`.
+2. In the tab, open **AI settings** and enter your API key and model name. Both are kept in an httpOnly cookie, removed on sign-out and ignored for any other GitHub account.
+
+A check sends your project's README and dependency manifests to that endpoint and to whichever provider serves the model. Use HTTPS if you deploy Radar, because the key passes from the browser to the server.
+
+To check against a private repository, choose **Include private repositories**. This asks GitHub for the `repo` scope, which grants **read and write** access to all your private repositories; OAuth apps have no read-only version. Radar only reads them. To withdraw it, revoke Radar in your GitHub settings.
+
 ## Scripts
 
 ```

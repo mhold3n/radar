@@ -77,3 +77,25 @@ export interface CompareRepoDetails {
   viewerHasStarred: boolean;
   viewerIsFollowing: boolean;
 }
+
+export type Verdict = "fits" | "partly" | "no" | "unknown";
+
+/** A source file sent to the model as evidence. */
+export interface Doc {
+  path: string;
+  text: string;
+  truncated?: boolean;
+}
+
+export interface Quote {
+  source: string;
+  text: string;
+}
+
+export interface FitResult {
+  verdict: Verdict;
+  reason: string;
+  projectQuotes: Quote[];
+  candidateQuotes: Quote[];
+  truncated: string[];
+}
